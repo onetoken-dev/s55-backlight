@@ -1,0 +1,10 @@
+/build/
+/.signing/
+*.jks
+*.keystore
+*.apk
+*.idsig
+*.log
+*.env
+local.properties
+.DS_Store
