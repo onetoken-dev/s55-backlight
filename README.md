@@ -49,3 +49,7 @@ settings put secure accessibility_enabled 1'
 ```
 
 停用该服务即可恢复原按键行为。卸载可执行 `adb uninstall local.s55.dim`。
+
+## 许可证
+
+[MIT](LICENSE)
