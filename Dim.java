@@ -12,6 +12,7 @@ import android.view.accessibility.*;
 import android.widget.*;
 
 public class Dim extends AccessibilityService {
+  static boolean bound;
   final Handler h = new Handler(Looper.getMainLooper());
   final String key = "picture_backlight", tag = "S55Dim";
   WindowManager wm;
@@ -29,12 +30,16 @@ public class Dim extends AccessibilityService {
   }
 
   public void onDestroy() {
+    bound = false;
     reset();
+    Recovery.prefs(this).edit().remove("activePid").remove("armed").commit();
     super.onDestroy();
   }
 
   public void onServiceConnected() {
     wm = getSystemService(WindowManager.class);
+    bound = true;
+    Recovery.remember(this);
     Log.i(tag, "ready");
   }
 

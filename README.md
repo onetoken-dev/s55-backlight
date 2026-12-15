@@ -60,7 +60,7 @@ adb install -r build/S55.apk
 adb shell pm grant local.s55.dim android.permission.WRITE_SECURE_SETTINGS
 ```
 
-在电视无障碍设置中启用「S55 背光快捷键」。应用没有桌面图标。若系统隐藏该入口，可用以下命令保留已有服务并追加本服务。
+在电视无障碍设置中启用「S55 背光快捷键」。1.3 版提供「S55 背光快捷键」设置页。若系统隐藏该入口，可用以下命令保留已有服务并追加本服务。
 
 ```sh
 adb shell 'v=$(settings get secure enabled_accessibility_services)
@@ -73,6 +73,30 @@ settings put secure accessibility_enabled 1'
 ```
 
 停用该服务即可恢复原按键行为。卸载可执行 `adb uninstall local.s55.dim`。
+
+## 待机恢复（1.3，可选）
+
+部分小米固件会在待机时停止应用，并从无障碍列表中移除快捷键。正常调节背光只需要无障碍与设置写入权限。待机恢复额外需要通知访问，这是敏感权限，允许系统向应用发送通知。本项目不读取、记录或上传通知内容。
+
+用户同意后，在系统通知使用权设置中授权。系统隐藏入口时，可在目标电视已授权 ADB 的前提下执行以下命令。
+
+```sh
+adb shell cmd notification allow_listener local.s55.dim/.Recovery
+```
+
+打开「S55 背光快捷键」查看上一次恢复结果或关闭待机恢复。关闭开关会取消待处理的恢复，不会撤销系统授权。完全撤销通知访问可执行以下命令。
+
+```sh
+adb shell cmd notification disallow_listener local.s55.dim/.Recovery
+```
+
+[Recovery.java](Recovery.java) 记录息屏前快捷键是否启用。亮屏或系统重新绑定监听服务后，仅在同一次系统启动、恢复开关打开、通知权限有效且系统无障碍仍开启时，检查并按需补回本应用。若设置已写入但 3.5 秒后服务仍未连接，且还有其他无障碍服务，会尝试仅移除本服务再补回一次。它不修改背光，不开启 ADB。若息屏广播来不及送达，Android 11 上还会比对前一个服务进程的退出记录、开机计数和累计休眠时间。退出记录不能完全区分系统清理与人为强停。要停用恢复，请先在应用内关闭开关或撤销通知访问。整机重启、无有效退出记录、系统不重绑监听等情况均可能导致恢复失败。
+
+复测时先退到桌面，用实体遥控器待机 15 秒，唤醒后等 12 秒长按主页。记录屏幕结果、服务绑定状态、进程退出原因和背光值。区分「服务一直存活」和「被停止后重新恢复」。
+
+### S55 实机结果
+
+1.3 版在同一台 Android 11 电视上完成了一轮实体电源键测试。待机时系统强停了原进程，约 14 秒后电视唤醒。新进程在亮屏约 8 秒后连接快捷键，约 10 秒后记录重新绑定成功。随后长按主页显示 40% 背光，3 秒后自动关闭。期间没有用 ADB 恢复无障碍设置。整机重启、隔夜待机和多次循环尚未验证。
 
 ## 给开发者和 Agent
 
@@ -108,7 +132,7 @@ adb shell settings get global picture_backlight
 adb shell settings get secure enabled_accessibility_services
 adb shell 'dumpsys window | grep mCurrentFocus'
 adb shell 'dumpsys accessibility | grep S55'
-adb shell logcat -d -s S55Dim
+adb shell logcat -d -s S55Dim S55Recovery
 ```
 
 排查按键映射时，可在获准测试期间运行 `adb shell getevent -lt`，结束后按 Ctrl+C。该遥控器的原始事件为 `KEY_COMPOSE`、`KEY_BACK`、`KEY_HOME`，分别对应 Android 的菜单（82）、返回（4）、主页（3）。原始事件只能证明按键已上报，还需对照前台窗口和实际屏幕。模拟按键无法完整验证蓝牙遥控器的长按和双击时序。
