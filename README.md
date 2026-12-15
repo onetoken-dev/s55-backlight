@@ -2,6 +2,8 @@
 
 在小米电视上长按主页键约 0.55 秒即可调整硬件背光。短按仍返回桌面，长按取代原有屏保快捷键。
 
+> **音量键兼容性**　实测这台 S55 启用快捷键后，直接长按音量键只调一格。v1.4 支持先点一下再按住。如果习惯直接长按，可[停用快捷键](#恢复原生遥控器操作)。
+
 | 亮度条显示时 | 操作 |
 | --- | --- |
 | ← / → | 减少 / 增加 5 个百分点 |
@@ -82,7 +84,19 @@ esac
 settings put secure accessibility_enabled 1'
 ```
 
-停用该服务即可恢复原按键行为。卸载可执行 `adb uninstall local.s55.dim`。
+### 恢复原生遥控器操作
+
+先在应用内关闭「待机恢复」，再到电视无障碍设置中停用「S55 背光快捷键」。保留小爱同学和其他服务。此后长按主页和音量键由系统处理。
+
+若已授权 ADB，可用以下命令撤销本应用的通知访问和设置写入权限，并禁用应用。安装包和应用数据会保留。
+
+```sh
+adb shell cmd notification disallow_listener local.s55.dim/.Recovery
+adb shell pm revoke local.s55.dim android.permission.WRITE_SECURE_SETTINGS
+adb shell pm disable-user --user 0 local.s55.dim
+```
+
+要重新使用，执行 `adb shell pm enable --user 0 local.s55.dim`，再按上文重新授权并启用快捷键。要彻底卸载并删除应用数据，执行 `adb uninstall local.s55.dim`。
 
 ## 待机恢复（1.3，可选）
 
