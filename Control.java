@@ -51,7 +51,7 @@ public class Control extends Activity {
                 + "  "
                 + p.getString("last", "");
     summary.setText(
-        "S55 背光快捷键  ·  1.3\n\n长按主页调节背光，短按返回桌面\n快捷键设置  "
+        "S55 背光快捷键  ·  1.4\n\n长按主页调节背光，短按返回桌面\n快捷键设置  "
             + (Recovery.contains(this, Recovery.services(this)) ? "已启用" : "未启用")
             + "     通知访问  "
             + (Recovery.allowed(this) ? "已授权" : "未授权")

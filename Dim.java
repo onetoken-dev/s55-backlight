@@ -3,7 +3,9 @@ package local.s55.dim;
 import static android.view.KeyEvent.*;
 
 import android.accessibilityservice.*;
+import android.content.*;
 import android.graphics.drawable.*;
+import android.media.AudioManager;
 import android.os.*;
 import android.provider.Settings;
 import android.util.Log;
@@ -23,6 +25,40 @@ public class Dim extends AccessibilityService {
   boolean shown;
   int captured = -1;
 
+  // MiTV consumes volume keys before onKeyEvent. Let Android generate
+  // native repeats for subsequent presses while the user is adjusting volume.
+  boolean listening, paused;
+  final Runnable restoreKeys = () -> setFiltering(true);
+
+  void setFiltering(boolean filter) {
+    AccessibilityServiceInfo info = getServiceInfo();
+    if (info == null) return;
+    int mask = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+    int flags = filter ? info.flags | mask : info.flags & ~mask;
+    if (flags != info.flags) {
+      info.flags = flags;
+      setServiceInfo(info);
+      Log.i(tag, filter ? "keys restored" : "native volume");
+    }
+    paused = !filter;
+  }
+
+  final BroadcastReceiver volume =
+      new BroadcastReceiver() {
+        public void onReceive(Context context, Intent intent) {
+          if (!bound || held >= 0 || captured != -1) return;
+          if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+              != AudioManager.STREAM_MUSIC) return;
+          int now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1);
+          int before = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1);
+          if (now < 0 || before < 0 || now == before) return;
+          hide();
+          h.removeCallbacks(restoreKeys);
+          if (!paused) setFiltering(false);
+          h.postDelayed(restoreKeys, 1800);
+        }
+      };
+
   public void onAccessibilityEvent(AccessibilityEvent e) {}
 
   public void onInterrupt() {
@@ -31,6 +67,10 @@ public class Dim extends AccessibilityService {
 
   public void onDestroy() {
     bound = false;
+    if (listening) {
+      unregisterReceiver(volume);
+      listening = false;
+    }
     reset();
     Recovery.prefs(this).edit().remove("activePid").remove("armed").commit();
     super.onDestroy();
@@ -39,6 +79,11 @@ public class Dim extends AccessibilityService {
   public void onServiceConnected() {
     wm = getSystemService(WindowManager.class);
     bound = true;
+    if (!listening) {
+      registerReceiver(volume, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+      listening = true;
+    }
+    setFiltering(true);
     Recovery.remember(this);
     Log.i(tag, "ready");
   }
@@ -47,6 +92,7 @@ public class Dim extends AccessibilityService {
     held = -1;
     captured = -1;
     h.removeCallbacksAndMessages(null);
+    if (bound && paused) setFiltering(true);
     hide();
   }
 
